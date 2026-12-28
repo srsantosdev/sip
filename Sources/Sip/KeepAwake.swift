@@ -19,15 +19,33 @@ final class KeepAwake {
 
     var onChange: (() -> Void)?
     private(set) var endDate: Date?
+    private(set) var isManual = false
+    private(set) var isAutomatic = false
     var isActive: Bool { assertion != nil }
 
     private var assertion: IOPMAssertionID?
     private var timer: DispatchSourceTimer?
 
-    /// `duration` em segundos; 0 significa indefinidamente.
+    /// Ativação pelo usuário. `duration` em segundos; 0 significa indefinidamente.
     func start(mode: Mode, duration: TimeInterval) {
         guard acquire(mode) else { return }
+        isManual = true
         schedule(duration)
+        onChange?()
+    }
+
+    /// Encerra só a ativação do usuário; continua acordado se houver agentes trabalhando.
+    func stop() {
+        isManual = false
+        schedule(0)
+        releaseIfUnused()
+        onChange?()
+    }
+
+    /// Ativação enquanto houver agentes trabalhando, independente da manual.
+    func setAutomatic(_ on: Bool, mode: Mode) {
+        isAutomatic = on && (isActive || acquire(mode))
+        releaseIfUnused()
         onChange?()
     }
 
@@ -37,13 +55,10 @@ final class KeepAwake {
         onChange?()
     }
 
-    func stop() {
-        timer?.cancel()
-        timer = nil
-        endDate = nil
-        if let assertion { IOPMAssertionRelease(assertion) }
-        assertion = nil
-        onChange?()
+    private func releaseIfUnused() {
+        guard !isManual, !isAutomatic, let assertion else { return }
+        IOPMAssertionRelease(assertion)
+        self.assertion = nil
     }
 
     private func acquire(_ mode: Mode) -> Bool {

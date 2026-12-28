@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ]
 
     private let keepAwake = KeepAwake()
+    private let agents = AgentMonitor()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let defaults = UserDefaults.standard
 
@@ -25,6 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { defaults.set(newValue, forKey: "duration") }
     }
 
+    private var followsAgents: Bool {
+        get { defaults.bool(forKey: "agents") }
+        set { defaults.set(newValue, forKey: "agents") }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = statusItem.button {
             button.target = self
@@ -32,13 +38,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         keepAwake.onChange = { [weak self] in self?.updateIcon() }
+        agents.onChange = { [weak self] in
+            guard let self else { return }
+            self.keepAwake.setAutomatic(self.agents.count > 0, mode: self.mode)
+        }
         updateIcon()
+        if followsAgents {
+            try? AgentHooks.installHelper(in: AgentMonitor.root)
+            agents.start()
+        }
     }
 
     private func updateIcon() {
         let status: String
         if !keepAwake.isActive {
             status = "Sip: desativado"
+        } else if !keepAwake.isManual {
+            status = agents.count == 1 ? "Sip: ativado por 1 agente" : "Sip: ativado por \(agents.count) agentes"
         } else if let end = keepAwake.endDate {
             status = "Sip: ativado até \(end.formatted(date: .omitted, time: .shortened))"
         } else {
@@ -58,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if wantsMenu {
             showMenu()
         } else if keepAwake.isActive {
+            agents.dismiss()
             keepAwake.stop()
         } else {
             keepAwake.start(mode: mode, duration: TimeInterval(duration))
@@ -87,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         durationItem.submenu = submenu
         menu.addItem(durationItem)
         menu.addItem(.separator())
+
+        menu.addItem(item("Manter acordado com agentes", #selector(toggleAgents), checked: followsAgents))
 
         let login = item("Iniciar com o macOS", #selector(toggleLogin))
         switch SMAppService.mainApp.status {
@@ -118,9 +137,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let seconds = sender.representedObject as? Int else { return }
         duration = seconds
         // Se já estiver ativo, a nova duração passa a contar a partir de agora.
-        if keepAwake.isActive {
+        if keepAwake.isManual {
             keepAwake.start(mode: mode, duration: TimeInterval(seconds))
         }
+    }
+
+    @objc private func toggleAgents() {
+        let install = !followsAgents
+        if install {
+            do {
+                try AgentHooks.installHelper(in: AgentMonitor.root)
+            } catch {
+                showAlert("Não foi possível ativar os agentes", error.localizedDescription)
+                return
+            }
+            agents.start()
+        } else {
+            agents.stop()
+        }
+        followsAgents = install
+
+        let home = AgentMonitor.root.deletingLastPathComponent()
+        AgentHooks.apply(install: install, home: home) { [weak self] result in
+            self?.report(result, installed: install)
+        }
+    }
+
+    private func report(_ result: AgentHooks.Result, installed: Bool) {
+        var lines = result.failed
+        if installed {
+            if result.ok.isEmpty {
+                lines.insert("Nenhuma ferramenta foi configurada.", at: 0)
+            } else {
+                lines.insert("Configurados: \(result.ok.joined(separator: ", ")).", at: 0)
+                lines.append("Reinicie as sessões que já estavam abertas.")
+            }
+            if result.ok.contains("Codex") { lines.append("No Codex, aprove os hooks do Sip em /hooks.") }
+        }
+        guard !lines.isEmpty else { return }
+        showAlert(installed ? "Manter acordado com agentes" : "Alguns hooks não foram removidos", lines.joined(separator: "\n\n"))
+    }
+
+    private func showAlert(_ title: String, _ text: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.runModal()
     }
 
     @objc private func toggleLogin() {
@@ -132,11 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             default: try service.register()
             }
         } catch {
-            NSApp.activate(ignoringOtherApps: true)
-            let alert = NSAlert(error: error)
-            alert.messageText = "Não foi possível alterar o início automático"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
+            showAlert("Não foi possível alterar o início automático", error.localizedDescription)
         }
     }
 }
