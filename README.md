@@ -88,7 +88,7 @@ Medido em um Mac com Apple Silicon e macOS 27:
 
 | | |
 |---|---|
-| Tamanho do app | 220 KB |
+| Tamanho do app | 732 KB, quase tudo do ícone |
 | Memória | cerca de 16 MB |
 | CPU em repouso | nenhum tempo de CPU acumulado em 10 s |
 
@@ -109,6 +109,7 @@ Sources/Sip/
 └── AgentHooks.swift    liga e desliga os hooks
 Sources/SipHook/        executável chamado pelos hooks
 Resources/agents.js     edita as configurações das ferramentas
+scripts/make-icon.swift gera o AppIcon.icns a partir de docs/icon.jpg
 ```
 
 Para conferir se a assertion está ativa:
