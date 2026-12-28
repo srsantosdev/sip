@@ -61,7 +61,7 @@ Você precisa do macOS 13 ou superior e das Command Line Tools (`xcode-select --
 git clone https://github.com/srsantosdev/sip.git
 cd sip
 ./build.sh
-cp -R build/Sip.app /Applications/
+cp -R .build/Sip.app /Applications/
 open /Applications/Sip.app
 ```
 
@@ -121,5 +121,5 @@ pmset -g assertions | grep Sip
 Para testar a expiração sem esperar 30 minutos, encerre o Sip e abra com uma duração em segundos:
 
 ```bash
-open -n build/Sip.app --args -duration 5
+open -n .build/Sip.app --args -duration 5
 ```

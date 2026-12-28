@@ -1,10 +1,11 @@
 #!/bin/bash
-# Gera build/Sip.app (release, assinatura ad hoc).
+# Gera .build/Sip.app (release, assinatura ad hoc).
+# Fica em .build, pasta oculta, para o Spotlight não listar um segundo Sip.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release
-app=build/Sip.app
+app=.build/Sip.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 bin=$(swift build -c release --show-bin-path)
