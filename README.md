@@ -5,8 +5,8 @@
 <h1 align="center">Sip</h1>
 
 <p align="center">
-  Mantém o Mac acordado com um clique na barra de menus.<br>
-  Como o <code>caffeinate</code>, mas sem o terminal.
+  Um gole e o seu Mac fica acordado.<br>
+  Um clique na barra de menus liga, outro desliga.
 </p>
 
 <p align="center">
@@ -51,12 +51,12 @@ Ative "Iniciar com o macOS" só depois de copiar o app para `/Applications`.
 
 ## Como funciona
 
-O Sip cria uma *power assertion* do IOKit, o mesmo mecanismo usado pelo `caffeinate`, e a libera quando você desativa. Se o app for encerrado, o macOS a libera sozinho.
+Ao ser ativado, o Sip pede ao macOS para não dormir, usando uma *power assertion* do IOKit. Ao ser desativado, ele a libera. Se o app for encerrado, o macOS a libera sozinho.
 
-| Opção no Sip | Assertion | Equivalente |
-|---|---|---|
-| Manter tela ligada | `PreventUserIdleDisplaySleep` | `caffeinate -d` |
-| Manter apenas o sistema acordado | `PreventUserIdleSystemSleep` | `caffeinate -i` |
+| Opção no Sip | Assertion |
+|---|---|
+| Manter tela ligada | `PreventUserIdleDisplaySleep` |
+| Manter apenas o sistema acordado | `PreventUserIdleSystemSleep` |
 
 Não há polling nem processos auxiliares. O único timer dispara uma vez, no fim da duração escolhida.
 
